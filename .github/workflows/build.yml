@@ -27,14 +27,16 @@ jobs:
         run: |
           if ls app.js.part* >/dev/null 2>&1; then cat app.js.part* > app.js; fi
           if ls ledge.js.part* >/dev/null 2>&1; then cat ledge.js.part* > ledge.js; fi
-      - name: Fix xxxhdpi launcher icon
+      - name: Generate launcher icons
         run: |
           pip install Pillow -q
           python3 -c "
           from PIL import Image
-          img = Image.open('Gemini_Generated_Image_4cd80b98125dfc4d.png')
-          img = img.resize((192, 192), Image.LANCZOS)
-          img.save('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')
+          img = Image.open('Gemini_Generated_Image_4cd80b98125dfc4d.png').convert('RGBA')
+          sizes = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          for name,px in sizes.items():
+              out = img.resize((px,px), Image.LANCZOS)
+              out.save('android/app/src/main/res/mipmap-%s/ic_launcher.png' % name)
           "
       - name: Build release APK
         working-directory: android
