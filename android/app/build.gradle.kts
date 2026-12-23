@@ -19,7 +19,7 @@ android {
 
     defaultConfig {
         applicationId = "com.ledge.app"
-        minSdk = 19
+        minSdk = 21
         targetSdk = 35
         versionCode = 3
         versionName = "1.8"
