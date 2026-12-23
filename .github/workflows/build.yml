@@ -29,6 +29,7 @@ jobs:
           if ls ledge.js.part* >/dev/null 2>&1; then cat ledge.js.part* > ledge.js; fi
       - name: Fix xxxhdpi launcher icon
         run: |
+          pip install Pillow -q
           python3 -c "
           from PIL import Image
           img = Image.open('Gemini_Generated_Image_4cd80b98125dfc4d.png')
