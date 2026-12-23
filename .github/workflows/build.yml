@@ -6,9 +6,6 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-permissions:
-  contents: write
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -18,21 +15,20 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
       - name: Setup Gradle
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.7'
-      - name: Reassemble JS assets
-        working-directory: android
+      - name: Reassemble web assets
+        working-directory: android/app/src/main/assets
         run: |
-          cat app/src/main/assets/app.js.part* > app/src/main/assets/app.js
-          cat app/src/main/assets/ledge.js.part* > app/src/main/assets/ledge.js
-          ls -l app/src/main/assets/app.js app/src/main/assets/ledge.js
+          if ls app.js.part* >/dev/null 2>&1; then cat app.js.part* > app.js; fi
+          if ls ledge.js.part* >/dev/null 2>&1; then cat ledge.js.part* > ledge.js; fi
       - name: Build debug APK
         working-directory: android
-        run: |
-          echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle assembleDebug --no-daemon
+        run: gradle assembleDebug --no-daemon
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

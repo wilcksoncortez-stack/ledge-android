@@ -26,7 +26,7 @@ class MainActivity : AppCompatActivity() {
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = true
-        webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
+        webView.setBackgroundColor(android.graphics.Color.parseColor("#0E0E12"))
         webView.webViewClient = object : WebViewClient() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
@@ -69,6 +69,12 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         tryStartOverlayIfPermitted()
+        try {
+            webView.evaluateJavascript(
+                "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');if(d.ledgeConfigured && window.Android){Android.startOverlay();}}catch(e){}",
+                null
+            )
+        } catch (_: Exception) {}
     }
 
     override fun onDestroy() {

@@ -15,7 +15,17 @@ class LedgeBridge(private val context: Context) {
 
     @JavascriptInterface
     fun startOverlay() {
-        if (context is MainActivity && MainActivity.overlayStarted) return
+        val permitted = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
+            android.provider.Settings.canDrawOverlays(context)
+        } else true
+        if (!permitted) {
+            requestOverlayPermission()
+            return
+        }
+        if (context is MainActivity && MainActivity.overlayStarted) {
+            if (context is android.app.Activity) context.runOnUiThread { context.finish() }
+            return
+        }
         if (context is MainActivity) MainActivity.overlayStarted = true
         try {
             val intent = Intent(context, LedgeOverlayService::class.java)
