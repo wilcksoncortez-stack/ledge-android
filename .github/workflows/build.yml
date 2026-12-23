@@ -38,7 +38,13 @@ jobs:
           "
       - name: Build release APK
         working-directory: android
-        run: gradle assembleRelease --no-daemon
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log; exit ${PIPESTATUS[0]}
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ledge-build-log
+          path: /tmp/build.log
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
