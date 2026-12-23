@@ -1,0 +1,212 @@
+SelectorAll('.leave').forEach(e => e.classList.remove('leave'));
+}
+function closeOverlay(){
+  if(M.closing) return;
+  if(typeof TL !== 'undefined' && TL.psOpen){ TL.psOpen = false; render(); return; }
+  const top = M.stack[M.stack.length - 1] || (M.overlay === 'ledge' ? { name:'ledge' } : null);
+  if(top && top.name === 'ledge' && TL.activeDetail){
+    TL.activeDetail = null; TL.mediaPopover = null;
+    M.ledgeEnter = true;
+    F.focusId = 'tl-' + TL.focusedCard; F.pos = null;
+    render(); return;
+  }
+  if(!top) return;
+  if(M.ledgeStandalone && top.name === 'ledge' && !TL.activeDetail){ return; }
+  /* animação de saída: o painel e o véu fecham antes de o ecrã ser redesenhado */
+  const app = document.getElementById('app');
+  const pan = app ? app.querySelector(top.name === 'ledge' ? '.tl-panel' : '.dialog, .optpanel, .kbwrap, .full') : null;
+  const scr = app ? app.querySelector('.scrim') : null;
+  if(pan || scr){
+    M.closing = true;
+    if(pan) pan.classList.add('leave');
+    if(scr) scr.classList.add('leave');
+    closeT = setTimeout(() => { closeT = null; M.closing = false; finishCloseOverlay(); }, 170);
+  } else finishCloseOverlay();
+}
+function finishCloseOverlay(){
+  const t = M.stack.pop(); if(!t) return;
+  if(t.name === 'ledge') S.lastFocus.ledge = F.focusId;
+  if(t.name === 'kb') M.kb = null;
+  const prev = ovTop(); M.overlay = prev ? prev.name : null;
+  F.focusId = t.backFocus; F.pos = t.backPos || null;
+  render();
+}
+function openLedge(){
+  let f = S.lastFocus.ledge;
+  if(!['tl-media','tl-volume','tl-timer','tl-audio','tl-inputs','tl-calendar','tl-shortcuts'].includes(f)) f = null;
+  if(f) TL.focusedCard = f.slice(3);
+  else { TL.focusedCard = 'media'; f = 'tl-media'; }
+  TL.activeDetail = null; TL.mediaPopover = null;
+  M.ledgeEnter = true;
+  openOverlay('ledge', f);
+}
+function toggleLedge(){
+  if(M.overlay === 'ledge') closeOverlay();
+  else if(!M.overlay && M.screen === 'home') openLedge();
+}
+function openOptions(id, ctx){
+  openOverlay('options', 'o-fav', { app:id, ctx });
+}
+function openApp(id){
+  if(M.overlay === 'kb') closeOverlay();
+  S.lastApps = [{ id, at:Date.now() }, ...S.lastApps.filter(x => x.id !== id)].slice(0,6);
+  if(!M.overlay) S.lastFocus[M.screen] = F.focusId;
+  openOverlay('app', 'app-ok', { app:id });
+}
+function openNotifApp(n){
+  const a = APPS.find(x => x.name === n.app);
+  if(a) openApp(a.id);
+  else toast(L('Aplicação não instalada nesta demonstração.','App not installed in this demo.'));
+}
+function startMove(id, ctx){
+  M.moving = { id, ctx, snapshot:(ctx === 'grid' ? S.order.slice() : S.favorites.slice()) };
+  render();
+}
+function swapMove(id, dir){
+  if(M.moving.ctx === 'grid'){
+    const vis = S.order.filter(x => !S.hidden.includes(x));
+    const i = vis.indexOf(id), j = i + dir;
+    if(j < 0 || j >= vis.length) return;
+    const a = S.order.indexOf(vis[i]), b = S.order.indexOf(vis[j]);
+    const tmp = S.order[a]; S.order[a] = S.order[b]; S.order[b] = tmp;
+    F.focusId = 't-' + id;
+  } else {
+    const i = S.favorites.indexOf(id), j = i + dir;
+    if(j < 0 || j >= S.favorites.length) return;
+    const tmp = S.favorites[i]; S.favorites[i] = S.favorites[j]; S.favorites[j] = tmp;
+    F.focusId = 'd-' + id;
+  }
+}
+function cancelMove(){
+  if(!M.moving) return;
+  if(M.moving.ctx === 'grid') S.order = M.moving.snapshot.slice();
+  else S.favorites = M.moving.snapshot.slice();
+  M.moving = null; render();
+}
+function openKb(kb){ kb.msg = ''; kb.cityResults = null; M.kb = kb; openOverlay('kb', 'k-Q', kb); }
+function refreshKb(){ render(); }
+async function doCitySearch(){
+  const kb = M.kb; if(!kb) return;
+  kb.msg = ''; kb.cityResults = null; render();
+  const res = await searchCity(kb.text);
+  if(M.kb !== kb) return;
+  kb.msg = res.err || '';
+  kb.cityResults = res.list || null;
+  if(kb.cityResults && kb.cityResults.length) F.focusId = 'res-0';
+  render();
+}
+function pickCity(i){
+  const kb = M.kb; if(!kb || !kb.cityResults || !kb.cityResults[i]) return;
+  const r = kb.cityResults[i];
+  S.city = r.name; S.lat = r.lat; S.lon = r.lon;
+  closeOverlay();
+  fetchWeather();
+}
+function saveNote(){
+  const kb = M.kb; if(!kb) return;
+  const text = kb.text.trim();
+  if(!text){ kb.msg = L('Escreve uma nota.','Write a note.'); render(); return; }
+  if(kb.noteId){
+    const n = S.notes.find(x => x.id === kb.noteId);
+    if(n){ n.text = text; n.at = Date.now(); }
+    closeOverlay();
+  } else {
+    const id = 'n' + Date.now().toString(36);
+    S.notes.unshift({ id, text, at:Date.now() });
+    kb.noteId = id;
+    closeOverlay();
+    F.focusId = 'ld-note-' + id; F.pos = null; render();
+  }
+}
+
+/* ---------- ecrãs ---------- */
+function dockNameForFocus(){
+  let id = null;
+  if(F.focusId && F.focusId.startsWith('d-')) id = F.focusId.slice(2);
+  else if(F.focusId && F.focusId.startsWith('b-')) id = F.focusId.slice(2);
+  if(!id) return '';
+  if(id === 'all') return L('Todas as aplicações','All apps');
+  const a = appById(id); return a ? a.name : '';
+}
+function buildHome(){
+  const now = new Date();
+  let html = '<div class="screen">' + ledgeHtml(true) + '<div class="home-main">';
+  html += '<div class="date"><span class="sclock">' + hm(now) + '</span><span class="sdot">·</span>' + esc(dateStr(now)) + '</div>';
+  const wx = homeWxLine(); if(wx) html += '<div class="wx">' + esc(wx) + '</div>';
+  const rows = [['ledge']], ok = {}, hold = {};
+  ok['ledge'] = openLedge;
+  if(S.simple){
+    const list = simpleApps();
+    html += '<div class="sec-title">' + L('Aplicações','Apps') + '</div><div class="row">';
+    for(const id of list){
+      const a = appById(id);
+      html += '<div class="bigcard" data-fid="b-' + a.id + '"><div class="appicon">' + esc(initials(a.name)) + '</div><div class="name">' + esc(a.name) + '</div></div>';
+      ok['b-' + a.id] = () => openApp(a.id);
+      hold['b-' + a.id] = () => openOptions(a.id, 'grid');
+    }
+    html += '<div class="bigcard" data-fid="b-all"><div class="dicon all"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div><div class="name">' + L('Todas as aplicações','All apps') + '</div></div>';
+    html += '</div>';
+    rows.push([...list.map(id => 'b-' + id), 'b-all']);
+    ok['b-all'] = () => go('apps');
+  } else {
+    const cont = homeCont();
+    if(cont.length){
+      html += '<div class="sec-title">' + L('Continuar','Continue') + '</div><div class="row">';
+      for(const x of cont){
+        const a = appById(x.id);
+        html += '<div class="ccard" data-fid="c-' + a.id + '"><div class="appicon">' + esc(initials(a.name)) + '</div><div><div class="name">' + esc(a.name) + '</div><div class="ago">' + esc(ago(x.at)) + '</div></div></div>';
+        ok['c-' + a.id] = () => openApp(a.id);
+        hold['c-' + a.id] = () => openOptions(a.id, 'continue');
+      }
+      html += '</div>';
+      rows.push(cont.map(x => 'c-' + x.id));
+    }
+    html += '<div class="home-fill"></div>';
+    const favs = homeFavs();
+    html += '<div class="dockwrap"><div class="dock' + noBlur() + '">';
+    for(const id of favs){
+      const a = appById(id);
+      html += '<div class="dicon" data-fid="d-' + id + '">' + esc(initials(a.name)) + '</div>';
+      ok['d-' + id] = () => openApp(id);
+      hold['d-' + id] = () => openOptions(id, 'dock');
+    }
+    html += '<div class="dicon all" data-fid="d-all"><span class="dots"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>';
+    html += '</div><div class="dockname" id="dockname"></div></div>';
+    rows.push([...favs.map(id => 'd-' + id), 'd-all']);
+    ok['d-all'] = () => go('apps');
+  }
+  html += '</div></div>';
+  return { html, rows, ok, hold, focus: initialHomeFocus() };
+}
+function buildApps(){
+  const vis = visibleApps();
+  let html = '<div class="screen"><div class="head"><div class="titles"><h1>' + L('Todas as aplicações','All apps') + '</h1><div class="sub">' + vis.length + ' ' + L(vis.length === 1 ? 'aplicação instalada' : 'aplicações instaladas', vis.length === 1 ? 'app installed' : 'apps installed') + '</div></div>';
+  html += '<div class="pill" data-fid="apps-search"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#A7B0BF" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>' + L('Pesquisar','Search') + '</div>';
+  html += '<div class="pill" data-fid="apps-settings">' + L('Definições','Settings') + '</div></div>';
+  const rows = [['apps-search','apps-settings']], ok = { 'apps-search':() => openKb({ mode:'search', text:'', noteId:null }), 'apps-settings':() => go('settings') }, hold = {};
+  if(!vis.length){
+    html += '<div class="msg">' + L('Não há aplicações para mostrar.','No apps to show.') + '</div>';
+  } else {
+    html += '<div class="grid">';
+    vis.forEach((a,i) => {
+      const fid = 't-' + a.id;
+      ok[fid] = () => openApp(a.id);
+      hold[fid] = () => openOptions(a.id, 'grid');
+      html += '<div class="tile' + (M.moving && M.moving.id === a.id ? ' moving' : '') + '" data-fid="' + fid + '"><div class="appicon">' + esc(initials(a.name)) + '</div><div><div class="name">' + esc(a.name) + '</div><div class="cat">' + esc(S.lang === 'pt' ? a.cat[0] : a.cat[1]) + '</div></div></div>';
+      if(i % 7 === 0) rows.push([]);
+      rows[rows.length - 1].push(fid);
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  return { html, rows, ok, hold, focus: rows[1] ? rows[1][0] : 'apps-settings' };
+}
+function onOff(v){ return v ? L('Ligado','On') : L('Desligado','Off'); }
+function buildSettings(){
+  const items = [
+    { id:'set-city', label:L('Cidade','City'), val:S.city || L('Sem cidade','No city') },
+    { id:'set-simple', label:L('Modo simples','Simple mode'), val:onOff(S.simple) },
+    { id:'set-blur', label:L('Desfoque','Blur'), val:onOff(S.blur) },
+    { id:'set-wall', label:L('Fundo','Background'), val:wallName(wallById(S.wallpaper) || WALLS[0]) },
+    { id:'set-hidden', label:L('Aplicações ocultas','Hidden apps'), val:String(S.hidden.length) },
+    { id:'s
