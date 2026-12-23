@@ -17,8 +17,7 @@
 
     <application
         android:label="Ledge"
-        android:theme="@style/Theme.Ledge"
-        android:banner="@drawable/ledge_banner">
+        android:theme="@style/Theme.Ledge">
 
         <!-- Entry activity: setup + opens overlay -->
         <activity
