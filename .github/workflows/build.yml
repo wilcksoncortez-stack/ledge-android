@@ -31,12 +31,15 @@ jobs:
         run: |
           pip install Pillow -q
           python3 -c "
+          import os
           from PIL import Image
           img = Image.open('Gemini_Generated_Image_4cd80b98125dfc4d.png').convert('RGBA')
           sizes = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
           for name,px in sizes.items():
+              d = 'android/app/src/main/res/mipmap-%s' % name
+              os.makedirs(d, exist_ok=True)
               out = img.resize((px,px), Image.LANCZOS)
-              out.save('android/app/src/main/res/mipmap-%s/ic_launcher.png' % name)
+              out.save('%s/ic_launcher.png' % d)
           "
       - name: Build release APK
         working-directory: android
