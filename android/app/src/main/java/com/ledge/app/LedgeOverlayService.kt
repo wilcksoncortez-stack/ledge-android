@@ -1,13 +1,17 @@
 package com.ledge.app
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
 import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
-import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 
@@ -20,6 +24,7 @@ class LedgeOverlayService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        startForeground(NOTIF_ID, buildNotification())
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
         webView = WebView(this).apply {
@@ -27,9 +32,8 @@ class LedgeOverlayService : Service() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = true
             webViewClient = WebViewClient()
-            addJavascriptInterface(PsBridge(this@LedgeOverlayService), "Android")
+            addJavascriptInterface(LedgeBridge(this@LedgeOverlayService), "Android")
             loadUrl("file:///android_asset/index.html")
-            // Allow TV remote / D-pad focus
             isFocusable = true
             isFocusableInTouchMode = true
         }
@@ -41,8 +45,6 @@ class LedgeOverlayService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        // Focusable so D-pad/remote keys reach the WebView; not touch-modal so touches
-        // outside the overlay still reach the underlying app.
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -52,17 +54,58 @@ class LedgeOverlayService : Service() {
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            // Adapt size to any screen
-            width = WindowManager.LayoutParams.WRAP_CONTENT
-            height = WindowManager.LayoutParams.WRAP_CONTENT
         }
 
-        windowManager?.addView(webView, params)
+        try {
+            windowManager?.addView(webView, params)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        return START_STICKY
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        webView?.let { windowManager?.removeView(it) }
-        webView?.destroy()
+        webView?.let { wv ->
+            try { windowManager?.removeView(wv) } catch (_: Exception) {}
+            wv.destroy()
+        }
+        webView = null
+    }
+
+    private fun buildNotification(): Notification {
+        val channelId = "ledge_overlay"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (nm.getNotificationChannel(channelId) == null) {
+                val ch = NotificationChannel(channelId, "Ledge", NotificationManager.IMPORTANCE_LOW)
+                ch.description = "Mantém o Ledge no topo"
+                nm.createNotificationChannel(ch)
+            }
+        }
+        val pi = PendingIntent.getActivity(
+            this, 0, Intent(this, MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            Notification.Builder(this, channelId)
+        } else {
+            @Suppress("DEPRECATION")
+            Notification.Builder(this)
+        }
+        return builder
+            .setContentTitle("Ledge")
+            .setContentText("Ledge ativo no topo")
+            .setSmallIcon(android.R.drawable.ic_dialog_info)
+            .setContentIntent(pi)
+            .setOngoing(true)
+            .build()
+    }
+
+    companion object {
+        const val NOTIF_ID = 1001
     }
 }

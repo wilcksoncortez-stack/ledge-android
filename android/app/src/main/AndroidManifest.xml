@@ -2,24 +2,24 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="com.ledge.app">
 
-    <!-- Overlay window permission (draw over other apps) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <!-- Detect media playback / notifications -->
     <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
-    <!-- Smart TV / leanback support -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
 
     <application
         android:label="Ledge"
-        android:theme="@style/Theme.Ledge">
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:theme="@style/Theme.Ledge"
+        android:banner="@drawable/ledge_banner">
 
-        <!-- Entry activity: setup + opens overlay -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -33,7 +33,6 @@
             </intent-filter>
         </activity>
 
-        <!-- In-app PS5 Game Launcher (opened from the Ledge) -->
         <activity
             android:name=".PsActivity"
             android:exported="false"
@@ -41,7 +40,6 @@
             android:theme="@style/Theme.Ledge.Ps"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|keyboard|navigation|uiMode|locale|layoutDirection" />
 
-        <!-- Overlay service: keeps Ledge on top of any app -->
         <service
             android:name=".LedgeOverlayService"
             android:enabled="true"
@@ -49,7 +47,6 @@
             android:foregroundServiceType="mediaPlayback"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|uiMode" />
 
-        <!-- Notification listener: detects now-playing music -->
         <service
             android:name=".MusicNotificationListener"
             android:exported="true"
@@ -58,5 +55,15 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:enabled="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

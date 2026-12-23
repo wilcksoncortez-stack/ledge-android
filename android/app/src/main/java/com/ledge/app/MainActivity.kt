@@ -12,6 +12,10 @@ import androidx.appcompat.app.AppCompatActivity
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        @Volatile var overlayStarted: Boolean = false
+    }
+
     private lateinit var webView: WebView
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -23,33 +27,52 @@ class MainActivity : AppCompatActivity() {
         webView.settings.domStorageEnabled = true
         webView.settings.allowFileAccess = true
         webView.setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        webView.webViewClient = WebViewClient()
+        webView.webViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView?, url: String?) {
+                super.onPageFinished(view, url)
+                view?.evaluateJavascript(
+                    "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');if(d.ledgeConfigured && window.Android){Android.startOverlay();}}catch(e){}",
+                    null
+                )
+            }
+        }
+        webView.addJavascriptInterface(LedgeBridge(this), "Android")
         webView.loadUrl("file:///android_asset/index.html")
 
-        // Start the overlay service if permission granted
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && Settings.canDrawOverlays(this)) {
-            startService(Intent(this, LedgeOverlayService::class.java))
-        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
-            startService(Intent(this, LedgeOverlayService::class.java))
-        } else {
-            // Ask user to grant overlay permission
-            val intent = Intent(
-                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
-                Uri.parse("package:$packageName")
-            )
-            startActivity(intent)
-        }
-
-        // Hide system UI for a clean TV experience
         window.decorView.systemUiVisibility = (
             View.SYSTEM_UI_FLAG_FULLSCREEN or
                 View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             )
+
+        tryStartOverlayIfPermitted()
+    }
+
+    private fun tryStartOverlayIfPermitted() {
+        val canOverlay = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            Settings.canDrawOverlays(this)
+        } else true
+        if (canOverlay) {
+            try {
+                val intent = Intent(this, LedgeOverlayService::class.java)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    startForegroundService(intent)
+                } else {
+                    startService(intent)
+                }
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        tryStartOverlayIfPermitted()
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        webView.destroy()
+        try { webView.destroy() } catch (_: Exception) {}
     }
 }
