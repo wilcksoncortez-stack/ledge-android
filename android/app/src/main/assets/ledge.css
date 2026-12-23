@@ -14,6 +14,8 @@
 .lg-live{display:inline-flex;align-items:center;height:26px;padding:0 10px;border-radius:999px;background:#FF9F0A;color:#000;font-size:20px;font-weight:800;letter-spacing:1px}
 .lg-eq{height:16px}
 .lg-clock{font-size:20px;font-weight:600;letter-spacing:.5px;font-variant-numeric:tabular-nums;color:#fff}
+.lg-close{width:28px;height:28px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;color:#fff;flex:none;cursor:pointer;font-size:18px;line-height:1}
+.lg-close.focused{background:#FF453A;color:#fff;outline:3px solid #fff;outline-offset:2px}
 .tl-eq{display:flex;align-items:flex-end;gap:3px;height:16px}
 .eq-bar{display:block;width:3px;border-radius:999px;transform-origin:center;animation:eqBounce 900ms ease-in-out infinite}
 .eq-bar.amber{background:#FF9F0A}.eq-bar.red{background:#FF453A}.eq-bar.green{background:#30D158}.eq-bar.white{background:#fff}
