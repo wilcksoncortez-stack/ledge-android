@@ -36,6 +36,8 @@ class LedgeOverlayService : Service() {
             loadUrl("file:///android_asset/index.html")
             isFocusable = true
             isFocusableInTouchMode = true
+            minimumWidth = (240 * resources.displayMetrics.density).toInt()
+            minimumHeight = (64 * resources.displayMetrics.density).toInt()
         }
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
