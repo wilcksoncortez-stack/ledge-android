@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ledge — demonstração</title>
+<meta http-equiv="cache-control" content="no-cache">
+<link rel="stylesheet" href="style.css?v=36">
+<link rel="stylesheet" href="ledge.css?v=36">
+</head>
+<body>
+<div class="viewport"><div class="stage" id="stage"><div id="wall" class="wall" aria-hidden="true"></div><div id="app">
+  <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;font-family:'SF Pro',system-ui,sans-serif;color:#F5F7FA;background:#0B1018;font-size:48px">
+    <div style="font-weight:600">Ledge</div>
+    <div style="font-size:28px;color:#A7B0BF">A carregar o Ledge…</div>
+  </div>
+</div><div id="wallfg" class="wallfg" aria-hidden="true"></div></div></div>
+<div class="help">
+  <span class="keys">Rato: aponta, clica, segura (opções), direito (voltar), roda · Teclado: setas, Enter, Esc, M, H · ou botões:</span>
+  <span class="pad">
+    <button type="button" data-k="ArrowLeft" title="Esquerda">←</button>
+    <button type="button" data-k="ArrowUp" title="Cima">↑</button>
+    <button type="button" data-k="ArrowDown" title="Baixo">↓</button>
+    <button type="button" data-k="ArrowRight" title="Direita">→</button>
+    <button type="button" data-k="OK">OK</button>
+    <button type="button" data-k="HOLD" title="Manter OK">Opções</button>
+    <button type="button" data-k="Escape">Voltar</button>
+    <button type="button" data-k="m">Ledge</button>
+    <button type="button" data-k="h">Início</button>
+    <button type="button" id="reset">Reiniciar</button>
+  </span>
+  <a href="docs/esboco.html">Desenhos da Fase 1</a>
+</div>
+<script>
+window.addEventListener('error', function(ev){
+  var a = document.getElementById('app');
+  if(a && !a.querySelector('[data-fid]')){
+    a.innerHTML = '<div style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:80px;font-family:'SF Pro',system-ui,sans-serif;color:#F5F7FA;background:#0B1018;font-size:32px;text-align:center">Erro na demonstração: ' + (ev.message || 'script') + '</div>';
+  }
+});
+</script>
+<script src="ledge.js?v=36"></script>
+<script src="app.js?v=36"></script>
+<noscript><p style="position:fixed;inset:0;background:#0B1018;color:#F5F7FA;padding:40px;font:24px system-ui,sans-serif">Esta demonstração precisa de JavaScript.</p></noscript>
+</body>
+</html>
