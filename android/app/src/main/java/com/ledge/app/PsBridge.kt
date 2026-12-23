@@ -1,14 +1,13 @@
 package com.ledge.app
 
-import android.content.Context
-import android.content.Intent
 import android.webkit.JavascriptInterface
 
-class PsBridge(private val context: Context) {
+class PsBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun openPs5() {
-        val intent = Intent(context, PsActivity::class.java)
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        activity.runOnUiThread {
+            val intent = Intent(activity, PsActivity::class.java)
+            activity.startActivity(intent)
+        }
     }
 }
