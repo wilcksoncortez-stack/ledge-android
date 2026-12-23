@@ -135,11 +135,10 @@ document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', e
 window.addEventListener('pointerdown', () => { try{ window.focus(); }catch(e){} });
 fit();
 ensureOrder();
-if(!S.ledgeConfigured){
-  M.screen = 'ledge'; M.overlay = null; M.obStep = 1; F.focusId = 'ob-pt';
-} else {
-  M.screen = 'ledge'; M.overlay = 'ledge'; M.ledgeEnter = true; F.focusId = 'ledge';
-  S.wallpaper = 'none'; save();
-}
+const __overlayMode = new URLSearchParams(location.search).has('overlay');
+if(__overlayMode){ document.body.classList.add('overlay-mode'); }
+M.screen = 'ledge'; M.overlay = 'ledge'; M.ledgeEnter = true; F.focusId = 'ledge';
+S.ledgeConfigured = true; S.configured = true; S.wallpaper = 'none'; save();
+if(__overlayMode && typeof TL !== 'undefined'){ TL.expanded = true; }
 render();
 if(S.configured && S.lat != null && (Date.now() - S.weatherAt > 1800000 || !S.weather)) fetchWeather();

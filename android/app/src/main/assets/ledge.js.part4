@@ -32,7 +32,7 @@ function tlDetailPlayStation(){
     '<div class="tl-row3" style="margin-top:12px">' +
     '<div class="tl-stat"><p>Site</p><p class="tl-statv" style="color:#0070D1;font-size:22px">gamesimu.com</p></div>' +
     '<div class="tl-stat"><p>Modo</p><p class="tl-statv" style="color:#30D158;font-size:22px">No app</p></div>' +
-    '<div class="tl-stat"><p>Estado</p><p class="tl-statv" style="color:#FF9F0A;font-size:22px">Embutido</p></div>' +
+    '<div class="tl-stat"><p>Estado</p><p class="tl-statv" style="color:#FF453A;font-size:22px">Embutido</p></div>' +
     '</div>';
   const rows = [['playstation-back']];
   const ok = { 'playstation-back': closeOverlay };
@@ -68,8 +68,9 @@ function tlDetailView(handle){
     : tlDetailShortcuts();
   const panel = d.cls === 'media'
     ? '<div class="tl-panel media">' + d.html + '</div>'
-    : '<div class="tl-panel detail' + pEnt + '"><div class="tl-dwrap' + ent + '">' + d.html + '</div></div>';
-  return { html: handle + panel, rows: d.rows, ok: d.ok, hold: d.hold };
+       : '<div class="tl-panel detail' + pEnt + '"><div class="tl-dwrap' + ent + '">' + d.html + '</div></div>';
+   if(!d.ok['ledge-close']) d.ok['ledge-close'] = () => { if(window.Android && typeof window.Android.stopOverlay === 'function'){ window.Android.stopOverlay(); } };
+   return { html: handle + panel, rows: d.rows, ok: d.ok, hold: d.hold };
 }
 function tlOverview(handle){
   const enter = M.ledgeEnter ? ' enter' : ''; M.ledgeEnter = false;
@@ -84,8 +85,9 @@ function tlOverview(handle){
     if (window.Android && typeof window.Android.openPs5 === 'function') { window.Android.openPs5(); }
     else { window.open(url, '_blank'); }
   };
-  ok['ledge'] = () => { TL.expanded = false; render(); };
-  return { html, rows:[['ledge'], ids], ok, hold:{} };
+     ok['ledge'] = () => { TL.expanded = false; render(); };
+   ok['ledge-close'] = () => { if(window.Android && typeof window.Android.stopOverlay === 'function'){ window.Android.stopOverlay(); } };
+   return { html, rows:[['ledge'], ids, ['ledge-close']], ok, hold:{} };
 }
 function tlPsFullscreen(handle){
   const html = handle +
@@ -107,7 +109,7 @@ function ovLedge(){
   const scrim = (TL.expanded || TL.activeDetail) ? '<div class="scrim"></div>' : '';
   const handle = scrim + ledgeHtml(true, true, !!TL.expanded || !!TL.activeDetail);
   if(TL.activeDetail) return tlDetailView(handle);
-  if(!TL.expanded) return { html: handle, rows:[['ledge']], ok:{ 'ledge': () => { TL.expanded = true; M.ledgeEnter = true; render(); } }, hold:{} };
+     if(!TL.expanded) return { html: handle, rows:[['ledge'], ['ledge-close']], ok:{ 'ledge': () => { TL.expanded = true; M.ledgeEnter = true; render(); }, 'ledge-close': () => { if(window.Android && typeof window.Android.stopOverlay === 'function'){ window.Android.stopOverlay(); } } }, hold:{} };
   return tlOverview(handle);
 }
 

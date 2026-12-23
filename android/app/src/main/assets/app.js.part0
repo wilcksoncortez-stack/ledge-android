@@ -27,8 +27,8 @@ const WMO = { 0:['Céu limpo','Clear sky'], 1:['Quase limpo','Mainly clear'], 2:
 function defaults(){
   const n = Date.now();
   return {
-    configured:false, lang:'pt', simple:false, blur:true, wallpaper:'curtain', volume:10, lastVol:10,
-    musicApp:'spotify', detectMusic:true, overlayTop:true, ledgeConfigured:false,
+    configured:true, lang:'pt', simple:false, blur:true, wallpaper:'none', volume:10, lastVol:10,
+    musicApp:'spotify', detectMusic:true, overlayTop:true, ledgeConfigured:true,
     city:'', lat:null, lon:null, weather:null, weatherAt:0, weatherStatus:'nocity',
     favorites:['youtube','netflix','spotify'], hidden:[], order:ALPHA.slice(),
     lastApps:[{id:'netflix',at:n-7200000},{id:'youtube',at:n-3900000},{id:'spotify',at:n-86400000}],
