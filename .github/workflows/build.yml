@@ -27,6 +27,14 @@ jobs:
         run: |
           if ls app.js.part* >/dev/null 2>&1; then cat app.js.part* > app.js; fi
           if ls ledge.js.part* >/dev/null 2>&1; then cat ledge.js.part* > ledge.js; fi
+      - name: Fix xxxhdpi launcher icon
+        run: |
+          python3 -c "
+          from PIL import Image
+          img = Image.open('Gemini_Generated_Image_4cd80b98125dfc4d.png')
+          img = img.resize((192, 192), Image.LANCZOS)
+          img.save('android/app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')
+          "
       - name: Build debug APK
         working-directory: android
         run: gradle assembleDebug --no-daemon
