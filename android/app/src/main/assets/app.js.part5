@@ -1,1 +1,145 @@
-PLACEHOLDER
+    startSaver(); return;
+  }
+  if(dirty){
+    if(M.overlay === 'ledge' || M.overlay === null || M.saver) render();
+    else paint();
+  }
+}, 1000);
+
+/* fundo: imagem + camada do sujeito (Efeito de Profundidade: o relógio fica atrás do sujeito) */
+function applyWall(){
+  const wall = document.getElementById('wall'), fg = document.getElementById('wallfg');
+  const w = S.wallpaper !== 'none' ? wallById(S.wallpaper) : null;
+  if(!w){
+    if(wall){ wall.style.backgroundImage = ''; wall.classList.remove('on'); wall.classList.remove('plain'); }
+    if(fg){ fg.style.backgroundImage = ''; fg.classList.remove('on'); }
+    if(stageEl) stageEl.classList.remove('wall-light');
+    return;
+  }
+  const Z = w.z || 1, W = Math.round(1920*Z), H = Math.round(1080*Z);
+  const ox = -Math.round((W - 1920) * (w.px || 0) / 100), oy = -Math.round((H - 1080) * (w.py || 0) / 100);
+  const size = W + 'px ' + H + 'px', pos = ox + 'px ' + oy + 'px';
+  const url = 'url(wallpapers/' + w.id + '.jpg?v=2)';
+  const thin = w.thin === true;
+  if(wall){ wall.classList.toggle('plain', thin); wall.style.backgroundImage = url; wall.style.backgroundSize = size; wall.style.backgroundPosition = pos; wall.classList.add('on'); }
+  if(stageEl) stageEl.classList.toggle('wall-light', thin);
+  if(fg){
+    if(thin){ fg.style.backgroundImage = ''; fg.classList.remove('on'); return; }
+    const m = 'url(wallpapers/masks/' + w.id + '.svg?v=1)';
+    fg.style.backgroundImage = url; fg.style.backgroundSize = size; fg.style.backgroundPosition = pos;
+    fg.style.maskImage = m; fg.style.maskSize = size; fg.style.maskPosition = pos;
+    fg.style.webkitMaskImage = m; fg.style.webkitMaskSize = size; fg.style.webkitMaskPosition = pos;
+    fg.classList.toggle('on', M.screen === 'home' && !M.overlay && !M.saver);
+  }
+}
+
+/* rato: apontar move o foco, clique = OK, manter premido = Opções, botão direito = Voltar, roda = navegar */
+let mHoldT = null, mHeld = false, mWheelAt = 0;
+function fidOf(e){
+  const t = e.target;
+  const el = t && t.closest ? t.closest('[data-fid]') : null;
+  return el ? el.getAttribute('data-fid') : null;
+}
+function focusByPointer(fid){
+  if(!fid || fid === F.focusId) return;
+  if(!M.model.rows.flat().includes(fid)) return;
+  F.focusId = fid; F.pos = posOf(fid); paint();
+}
+const stageEl = document.getElementById('stage');
+if(stageEl){
+stageEl.addEventListener('pointermove', e => {
+  if(M.saver) return;
+  setInputMode(false);
+  const fid = fidOf(e);
+  if(fid) focusByPointer(fid);
+});
+stageEl.addEventListener('pointerdown', e => {
+  if(M.saver){ closeSaver(); return; }
+  if(M.closing) return;
+  if(e.button === 2) return;
+  setInputMode(false);
+  const fid = fidOf(e);
+  if(!fid) return;
+  focusByPointer(fid);
+  mHeld = false;
+  clearTimeout(mHoldT);
+  mHoldT = setTimeout(() => { mHoldT = null; mHeld = true; doHold(); }, 550);
+});
+const endHold = () => { if(mHoldT){ clearTimeout(mHoldT); mHoldT = null; } };
+stageEl.addEventListener('pointerup', endHold);
+stageEl.addEventListener('pointercancel', endHold);
+stageEl.addEventListener('pointerleave', endHold);
+stageEl.addEventListener('click', e => {
+  if(M.saver){ closeSaver(); return; }
+  if(M.closing) return;
+  if(mHeld){ mHeld = false; return; }
+  const fid = fidOf(e);
+  if(!fid) return;
+  focusByPointer(fid);
+  M.lastInput = Date.now();
+  doOk();
+});
+stageEl.addEventListener('contextmenu', e => {
+  e.preventDefault();
+  if(M.saver){ closeSaver(); return; }
+  if(M.closing) return;
+  M.lastInput = Date.now();
+  doBack();
+});
+stageEl.addEventListener('wheel', e => {
+  e.preventDefault();
+  if(M.saver){ closeSaver(); return; }
+  if(M.closing) return;
+  const now = Date.now();
+  if(now - mWheelAt < 140) return;
+  mWheelAt = now;
+  M.lastInput = now;
+  if(Math.abs(e.deltaY) >= Math.abs(e.deltaX)) moveFocus(e.deltaY > 0 ? 1 : -1, 0);
+  else moveFocus(0, e.deltaX > 0 ? 1 : -1);
+}, { passive:false });
+stageEl.addEventListener('input', e => {
+  const t = e.target;
+  if(!t || !t.getAttribute) return;
+  const k = t.getAttribute('data-tl');
+  if(k === 'vol'){ TL.volume = Number(t.value); TL.muted = false; const l = document.getElementById('volume-val'); if(l){ l.textContent = TL.volume + '%'; l.style.color = '#30D158'; } }
+  else if(k === 'bri'){ TL.brightness = Number(t.value); const l = document.getElementById('bright-val'); if(l) l.textContent = TL.brightness + '%'; }
+});
+stageEl.addEventListener('change', e => {
+  const t = e.target;
+  if(t && t.getAttribute && t.getAttribute('data-tl')) render();
+});
+}
+
+/* escala do palco 16:9 e arranque */
+function fit(){
+  const hb = document.querySelector('.help');
+  const hh = hb ? hb.offsetHeight : 30;
+  document.documentElement.style.setProperty('--vb', hh + 'px');
+  const h = window.innerHeight - hh;
+  const s = Math.min(window.innerWidth / 1920, h / 1080);
+  document.documentElement.style.setProperty('--s', String(Math.max(0.2, s)));
+}
+window.addEventListener('resize', fit);
+document.getElementById('reset').addEventListener('click', () => {
+  try{ localStorage.removeItem(LS); }catch(e){}
+  location.reload();
+});
+document.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', e => {
+  e.preventDefault();
+  const k = b.getAttribute('data-k');
+  if(k === 'OK') doOk();
+  else if(k === 'HOLD') doHold();
+  else handleKey(k);
+  b.blur();
+}));
+window.addEventListener('pointerdown', () => { try{ window.focus(); }catch(e){} });
+fit();
+ensureOrder();
+if(!S.ledgeConfigured){
+  M.screen = 'ledge'; M.overlay = null; M.obStep = 1; F.focusId = 'ob-pt';
+} else {
+  M.screen = 'ledge'; M.overlay = 'ledge'; M.ledgeEnter = true; F.focusId = 'ledge';
+  S.wallpaper = 'none'; save();
+}
+render();
+if(S.configured && S.lat != null && (Date.now() - S.weatherAt > 1800000 || !S.weather)) fetchWeather();
