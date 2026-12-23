@@ -1,1 +1,136 @@
-PLACEHOLDER
+7 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>'
+};
+
+/* ---------- auxiliares ---------- */
+function tlEqBars(color, n, paused){
+  let h = '';
+  for(let i = 0; i < n; i++) h += '<span class="eq-bar ' + color + (paused ? ' paused' : '') + '"></span>';
+  return h;
+}
+function tlTrack(){ return TL.tracks[TL.trackIndex]; }
+function tlNextEvent(){
+  const sorted = TL.events.slice().sort((a, b) => a.day - b.day);
+  return sorted.find(ev => ev.day >= TL.selectedDay) || sorted[0] || null;
+}
+function tlPlayToggle(){ TL.isPlaying = !TL.isPlaying; render(); }
+function tlTrackStep(dir){ const n = TL.tracks.length; TL.trackIndex = (TL.trackIndex + dir + n) % n; TL.progress = 16; TL.isPlaying = true; TL.detailEnter = true; render(); }
+function tlSelectTrack(i){
+  if(TL.trackIndex === i){ tlPlayToggle(); return; }
+  TL.trackIndex = i; TL.progress = 16; TL.isPlaying = true; TL.detailEnter = true; render();
+}
+function tlPopover(type){ TL.mediaPopover = TL.mediaPopover === type ? null : type; render(); }
+
+function tlTuner(percent, muted){
+  const total = 17, activeIndex = Math.round((percent / 100) * (total - 1));
+  let html = '';
+  for(let i = 0; i < total; i++){
+    const major = i % 4 === 0, active = i === activeIndex, before = i < activeIndex;
+    const height = active ? 40 : (major ? 30 : 18), width = active ? 4 : 3;
+    let color = 'rgba(255, 255, 255, 0.22)';
+    if(muted) color = active ? '#FF453A' : 'rgba(255, 69, 58, 0.25)';
+    else if(active) color = '#30D158';
+    else if(before) color = 'rgba(48, 209, 88, 0.55)';
+    const glow = '';
+    html += '<span style="display:inline-block;width:' + width + 'px;height:' + height + 'px;background:' + color + ';border-radius:999px;transition:all 0.15s ease;' + glow + '"></span>';
+  }
+  return html;
+}
+function tlShortRow(label, pathD, isOn, color, cmd, withText){
+  const st = withText ? (isOn ? 'ON' : 'OFF') : (isOn ? '•' : '');
+  return '<div class="tl-short" onclick="event.stopPropagation(); ' + cmd + ' render();">' +
+    '<span class="tl-sh-ic" style="color:' + (isOn ? color : '#8E8E93') + '"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="' + pathD + '"/></svg></span>' +
+    '<span class="tl-sh-name">' + label + '</span>' +
+    '<span class="tl-sh-st" style="color:' + (isOn ? color : '#8E8E93') + ';background:' + (isOn ? color + '22' : 'transparent') + '">' + st + '</span></div>';
+}
+
+/* ---------- cápsula (Home e Ledge aberta) ---------- */
+function ledgeHtml(withFid, topCls, up){
+  const live = TL.isPlaying && !TL.muted;
+  return '<div class="ledge' + (topCls ? ' top' : '') + '"' + (withFid ? ' data-fid="ledge"' : '') + '>' +
+    '<span class="lg-chev"><svg class="chevron-svg' + (up ? '' : ' collapsed') + '" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 15l7-7 7 7"/></svg></span>' +
+    '<span class="lg-center"><span class="lg-live">LIVE</span><span class="tl-eq lg-eq" aria-hidden="true">' + tlEqBars('amber', 4, !live) + '</span></span>' +
+    '<span class="lg-clock">' + hm(new Date()) + '</span></div>';
+}
+
+/* ---------- 7 cartões (visão geral) ---------- */
+function tlNowPlaying(){
+  if(!TL.detectMusic || !TL.nowPlaying) return null;
+  return TL.nowPlaying;
+}
+function tlCardMedia(){
+  const np = tlNowPlaying();
+  const t = np ? np : tlTrack();
+  const paused = np ? !np.playing : !(TL.isPlaying && !TL.muted);
+  return '<div class="tl-card tl-card-media" data-fid="tl-media">' +
+    '<div class="media-glow"></div>' +
+    '<div class="tl-mrow"><div class="tl-art" style="background:' + t.grad + '">' + t.art + '</div>' +
+    '<div class="tl-mmeta"><div class="tl-mtitle">' + esc(t.title) + '</div><div class="tl-msub">' + esc(t.artist) + '</div></div></div>' +
+    '<div class="tl-mblock"><div class="tl-mlabel"><span>Mídia' + (np ? ' · ' + esc(np.app) : '') + '</span><span class="tl-eq">' + tlEqBars('red', 3, paused) + '</span></div>' +
+    '<div class="tl-progress"><div class="tl-progress-fill" id="tl-media-fill" style="width:' + (np ? 100 : TL.progress) + '%"></div></div></div>' +
+    '<div class="tl-mctrl">' +
+    (np
+      ? '<button type="button" class="tl-playbtn" onclick="event.stopPropagation(); openMusicApp();" title="Abrir app de música">' + TL_ICON.play + '</button>'
+      : '<button type="button" class="tl-iconbtn" onclick="event.stopPropagation(); tlTrackStep(-1);" title="Anterior">' + TL_ICON.prev + '</button>' +
+        '<button type="button" class="tl-playbtn" onclick="event.stopPropagation(); tlPlayToggle();" title="Reproduzir / Pausar">' + (TL.isPlaying ? TL_ICON.pause : TL_ICON.play) + '</button>' +
+        '<button type="button" class="tl-iconbtn" onclick="event.stopPropagation(); tlTrackStep(1);" title="Seguinte">' + TL_ICON.next + '</button>') +
+    '</div></div>';
+}
+function tlCardVolume(){
+  return '<div class="tl-card" data-fid="tl-volume">' +
+    '<div class="tl-chead"><span class="tl-ctitle">Volume</span><span class="tl-cval" style="color:' + (TL.muted ? '#FF453A' : '#30D158') + '">' + (TL.muted ? 'Mudo' : TL.volume + '%') + '</span></div>' +
+    '<div class="tl-tuner">' + tlTuner(TL.volume, TL.muted) + '</div>' +
+    '<div class="tl-cfoot"><span>Brilho ' + TL.brightness + '%</span><span style="color:#64D2FF">' + TL.roomNoiseDb + ' dB</span></div></div>';
+}
+function tlCardTimer(){
+  const ratio = TL.timerMaxSeconds > 0 ? (TL.timerSeconds / TL.timerMaxSeconds) : 0;
+  const r = 34, circ = 2 * Math.PI * r, off = circ * (1 - Math.min(1, Math.max(0, ratio)));
+  return '<div class="tl-card" data-fid="tl-timer">' +
+    '<div class="tl-chead"><span class="tl-ctitle">Timer</span><span class="tl-tagamber">' + esc(TL.timerPresetLabel) + '</span></div>' +
+    '<div class="tl-ringwrap"><svg width="88" height="88" class="tl-ring" viewBox="0 0 88 88"><circle cx="44" cy="44" r="' + r + '" fill="none" stroke="#1C1C1E" stroke-width="6"/><circle id="tl-timer-ring" cx="44" cy="44" r="' + r + '" fill="none" stroke="#FF9F0A" stroke-width="6" stroke-linecap="round" stroke-dasharray="' + circ.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" style="transition:stroke-dashoffset 0.35s ease"/></svg>' +
+    '<span class="tl-ringtxt" id="tl-timer-txt">' + hhmmss(TL.timerSeconds) + '</span></div>' +
+    '<div class="tl-pair">' +
+    '<button type="button" class="tl-mini' + (TL.timerRunning ? ' amber' : '') + '" onclick="event.stopPropagation(); tlTimerToggle();">' + (TL.timerRunning ? 'Pausa' : 'Iniciar') + '</button>' +
+    '<button type="button" class="tl-mini dim" onclick="event.stopPropagation(); tlTimerReset();">Zero</button>' +
+    '</div></div>';
+}
+function tlCardAudio(){
+  return '<div class="tl-card" data-fid="tl-audio">' +
+    '<div class="tl-chead"><span class="tl-ctitle">Áudio</span>' +
+    '<button type="button" class="tl-dnd' + (TL.dnd ? ' on' : '') + '" onclick="event.stopPropagation(); TL.dnd=!TL.dnd; render();" title="Não Incomodar">' + TL_ICON.moon + (TL.dnd ? 'Ativo' : 'Off') + '</button></div>' +
+    '<div class="tl-pair tl-pair-wide">' +
+    '<button type="button" class="tl-audiobtn amber' + (!TL.muted ? ' on' : '') + '" onclick="event.stopPropagation(); tlSetMute(false);">Som</button>' +
+    '<button type="button" class="tl-audiobtn red' + (TL.muted ? ' on' : '') + '" onclick="event.stopPropagation(); tlSetMute(true);">Mudo</button>' +
+    '</div>' +
+    '<div class="tl-cfoot tl-center">' + esc(TL.audioOutput) + '</div></div>';
+}
+function tlCardInputs(){
+  let rows = '';
+  for(const inp of TL.inputs){
+    const sel = TL.selectedInput === inp.id;
+    rows += '<div onclick="event.stopPropagation(); TL.selectedInput=\'' + inp.id + '\'; render();" class="tl-input' + (sel ? ' sel' : '') + '">' +
+      '<span class="tl-dot" style="background:' + inp.dotColor + '"></span><span class="tl-input-id">' + esc(inp.id) + '</span><span class="tl-input-sub">' + esc(inp.label) + '</span></div>';
+  }
+  return '<div class="tl-card" data-fid="tl-inputs">' +
+    '<div class="tl-chead"><span class="tl-ctitle">Entradas</span><span class="tl-cval" style="color:#30D158">' + (TL.arcEnabled ? 'eARC' : 'HDMI') + '</span></div>' +
+    '<div class="tl-inputs">' + rows + '</div></div>';
+}
+function tlCardCalendar(){
+  const now = new Date();
+  const loc = 'pt-PT';
+  const wd = now.toLocaleDateString(loc, { weekday:'short' }).replace('.', '').toUpperCase();
+  const mo = now.toLocaleDateString(loc, { month:'short' }).replace('.', '').toUpperCase();
+  const ev = tlNextEvent();
+  return '<div class="tl-card" data-fid="tl-calendar">' +
+    '<div class="tl-chead"><span class="tl-ctitle">Calendário</span><span class="tl-cval" style="color:#64D2FF">' + wd + '</span></div>' +
+    '<div class="tl-caldayrow"><span class="tl-calday">' + now.getDate() + '</span><span class="tl-calmon">' + mo + '</span></div>' +
+    (ev
+      ? '<div class="tl-event"><span class="tl-dot" style="background:' + ev.color + '"></span><span class="tl-evtime">' + ev.time + '</span><span class="tl-evtitle">' + esc(ev.title) + '</span></div>'
+      : '<div class="tl-event"><span class="tl-evtitle">Sem eventos</span></div>') +
+    '</div>';
+}
+function tlCardShortcuts(){
+  return '<div class="tl-card" data-fid="tl-shortcuts">' +
+    '<div class="tl-chead"><span class="tl-ctitle">TV Smart</span><span class="tl-cval" style="color:#30D158">' + TL.outsideTempC + '°C</span></div>' +
+    '<div class="tl-shorts">' +
+    tlShortRow('Início', 'M9 12l2-2 2 2m-4 0v6a1 1 0 001 1h2a1 1 0 001-1v-6m-6 0h8', TL.activeShortcut === 'Início', '#64D2FF', "TL.activeShortcut='Início';") +
+    tlShortRow('Apps', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zm10 0a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z', TL.activeShortcut === 'Apps', '#BF5AF2', "TL.activeShortcut='Apps';")
