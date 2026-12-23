@@ -1,1 +1,142 @@
-PLACEHOLDER
+alert ' + (al.active ? 'on' : 'off') + '" data-fid="shortcuts-al' + i + '">' +
+      '<span class="tl-alerttop"><span class="tl-dot" style="background:' + al.color + '"></span><span class="tl-alerttitle">' + esc(al.title) + '</span></span>' +
+      '<span class="tl-alertsub">' + esc(al.detail) + '</span></button>';
+  });
+  const html = tlHead('shortcuts', acc, 'TV Inteligente · Imagem, Ambiente & Rede') +
+    '<p class="tl-dlabel">Perfis de Imagem</p><div class="tl-row4">' + ph + '</div>' +
+    '<div class="tl-row3">' +
+    '<div class="tl-stat"><p>Qualidade do Ar</p><p class="tl-statv" style="color:#30D158">' + TL.airQualityAqi + ' <span>AQI</span></p></div>' +
+    '<div class="tl-stat"><p>Exterior</p><p class="tl-statv" style="color:#FF9F0A">' + TL.outsideTempC + '°C</p></div>' +
+    '<div class="tl-stat"><p>Luz Ambiente</p><p class="tl-statv" style="color:#64D2FF">' + TL.ambientLux + ' <span>lux</span></p></div>' +
+    '</div>' +
+    '<div class="tl-row4">' + th + '</div>' +
+    '<p class="tl-dlabel">Alertas Inteligentes</p><div class="tl-row3">' + ah + '</div>';
+  const rows = [['shortcuts-back'], ['shortcuts-pic0','shortcuts-pic1','shortcuts-pic2','shortcuts-pic3'], ['shortcuts-tg0','shortcuts-tg1','shortcuts-tg2','shortcuts-tg3'], ['shortcuts-al0','shortcuts-al1','shortcuts-al2']];
+  const ok = { 'shortcuts-back': closeOverlay };
+  modes.forEach((m, i) => { ok['shortcuts-pic' + i] = () => { TL.pictureMode = m; render(); }; });
+  ok['shortcuts-tg0'] = () => { TL.wifiEnabled = !TL.wifiEnabled; render(); };
+  ok['shortcuts-tg1'] = () => { TL.bluetoothEnabled = !TL.bluetoothEnabled; render(); };
+  ok['shortcuts-tg2'] = () => { TL.castEnabled = !TL.castEnabled; render(); };
+  ok['shortcuts-tg3'] = () => { TL.cecWakeEnabled = !TL.cecWakeEnabled; render(); };
+  TL.smartAlerts.forEach((al, i) => { ok['shortcuts-al' + i] = () => { al.active = !al.active; render(); }; });
+  return { html, rows, ok, hold:{}, cls:'detail' };
+}
+
+function tlDetailPlayStation(){
+  const acc = '#0070D1';
+  const html = tlHead('playstation', acc, 'PlayStation · PS5 Game Launcher') +
+    '<div style="margin-top:12px;border-radius:20px;overflow:hidden;border:1px solid #1C1C1E;background:#000">' +
+    '<iframe src="https://gamesimu.com/" title="PS5 Game Launcher" ' +
+    'style="width:100%;height:560px;border:0;display:block;background:#000" ' +
+    'allow="fullscreen; autoplay; gamepad" loading="lazy"></iframe></div>' +
+    '<div class="tl-row3" style="margin-top:12px">' +
+    '<div class="tl-stat"><p>Site</p><p class="tl-statv" style="color:#0070D1;font-size:22px">gamesimu.com</p></div>' +
+    '<div class="tl-stat"><p>Modo</p><p class="tl-statv" style="color:#30D158;font-size:22px">No app</p></div>' +
+    '<div class="tl-stat"><p>Estado</p><p class="tl-statv" style="color:#FF9F0A;font-size:22px">Embutido</p></div>' +
+    '</div>';
+  const rows = [['playstation-back']];
+  const ok = { 'playstation-back': closeOverlay };
+  return { html, rows, ok, hold:{}, cls:'detail' };
+}
+
+/* ---------- vistas ---------- */
+function tlDetailFocus(key){
+  if(key === 'media') return 'media-play';
+  if(key === 'volume') return 'volume-vdown';
+  if(key === 'timer') return 'timer-start';
+  if(key === 'audio') return 'audio-som';
+  if(key === 'inputs'){ const i = TL.inputs.findIndex(x => x.id === TL.selectedInput); return 'inputs-in' + (i < 0 ? 0 : i); }
+  if(key === 'calendar'){ const dim = new Date(TL.calYear, TL.calMonth + 1, 0).getDate(); return TL.selectedDay <= dim ? 'calendar-d' + TL.selectedDay : 'calendar-prev'; }
+  return 'shortcuts-pic0';
+}
+function tlOpenDetail(key){
+  TL.activeDetail = key; TL.focusedCard = key; TL.mediaPopover = null; TL.detailEnter = true; TL.panelEnter = true;
+  F.focusId = tlDetailFocus(key); F.pos = null;
+  render();
+}
+function tlDetailView(handle){
+  const key = TL.activeDetail;
+  const ent = TL.detailEnter ? ' fade-in-view' : ''; TL.detailEnter = false; M.ledgeEnter = false;
+  const pEnt = TL.panelEnter ? ' enter' : ''; TL.panelEnter = false;
+  const d = key === 'media' ? tlDetailMedia(ent)
+    : key === 'volume' ? tlDetailVolume()
+    : key === 'timer' ? tlDetailTimer()
+    : key === 'audio' ? tlDetailAudio()
+    : key === 'inputs' ? tlDetailInputs()
+    : key === 'calendar' ? tlDetailCalendar()
+    : key === 'playstation' ? tlDetailPlayStation()
+    : tlDetailShortcuts();
+  const panel = d.cls === 'media'
+    ? '<div class="tl-panel media">' + d.html + '</div>'
+    : '<div class="tl-panel detail' + pEnt + '"><div class="tl-dwrap' + ent + '">' + d.html + '</div></div>';
+  return { html: handle + panel, rows: d.rows, ok: d.ok, hold: d.hold };
+}
+function tlOverview(handle){
+  const enter = M.ledgeEnter ? ' enter' : ''; M.ledgeEnter = false;
+  const html = handle + '<div class="tl-panel' + enter + '"><div class="tl-cards' + (enter ? ' fade-in-view' : '') + '">' +
+    tlCardMedia() + tlCardVolume() + tlCardTimer() + tlCardAudio() + tlCardInputs() + tlCardCalendar() + tlCardShortcuts() + tlCardPlayStation() +
+    '</div></div>';
+  const ids = ['tl-media','tl-volume','tl-timer','tl-audio','tl-inputs','tl-calendar','tl-shortcuts','tl-playstation'];
+  const ok = {};
+  for(const id of ids) ok[id] = () => tlOpenDetail(id.slice(3));
+  ok['tl-playstation'] = () => {
+    const url = 'https://gamesimu.com/';
+    if (window.Android && typeof window.Android.openPs5 === 'function') { window.Android.openPs5(); }
+    else { window.open(url, '_blank'); }
+  };
+  ok['ledge'] = () => { TL.expanded = false; render(); };
+  return { html, rows:[['ledge'], ids], ok, hold:{} };
+}
+function tlPsFullscreen(handle){
+  const html = handle +
+    '<div class="ps-fullscreen">' +
+    '<div class="ps-bar">' +
+    '<button type="button" class="ps-close" data-fid="ps-close">&larr; Voltar</button>' +
+    '<span class="ps-title"><img src="icons/ps.png" alt="" style="width:28px;height:28px;vertical-align:middle;margin-right:8px">PlayStation · PS5 Game Launcher</span>' +
+    '</div>' +
+    '<iframe src="https://gamesimu.com/" title="PS5 Game Launcher" ' +
+    'style="width:100%;height:calc(100vh - 56px);border:0;display:block;background:#000" ' +
+    'allow="fullscreen; autoplay; gamepad" loading="eager"></iframe>' +
+    '</div>';
+  const rows = [['ps-close']];
+  const ok = { 'ps-close': () => { TL.psOpen = false; render(); } };
+  return { html, rows, ok, hold:{}, cls:'detail' };
+}
+
+function ovLedge(){
+  const scrim = (TL.expanded || TL.activeDetail) ? '<div class="scrim"></div>' : '';
+  const handle = scrim + ledgeHtml(true, true, !!TL.expanded || !!TL.activeDetail);
+  if(TL.activeDetail) return tlDetailView(handle);
+  if(!TL.expanded) return { html: handle, rows:[['ledge']], ok:{ 'ledge': () => { TL.expanded = true; M.ledgeEnter = true; render(); } }, hold:{} };
+  return tlOverview(handle);
+}
+
+/* ---------- relógios do Ledge: timer e progresso da música ---------- */
+if(typeof document !== 'undefined' && document.getElementById){
+  setInterval(() => {
+    if(TL.timerRunning){
+      if(TL.timerSeconds > 0){
+        TL.timerSeconds--;
+        if(TL.timerSeconds <= 0){ TL.timerSeconds = 0; TL.timerRunning = false; }
+        if(M.overlay === 'ledge'){
+          const ring = TL.activeDetail === null ? document.getElementById('tl-timer-ring') : null;
+          if(ring){
+            /* vista geral: atualiza só o anel e o texto, para não repetir a animação dos cartões */
+            const rc = 2 * Math.PI * 34;
+            const rr = TL.timerMaxSeconds > 0 ? (TL.timerSeconds / TL.timerMaxSeconds) : 0;
+            ring.setAttribute('stroke-dashoffset', (rc * (1 - Math.min(1, Math.max(0, rr)))).toFixed(1));
+            const tx = document.getElementById('tl-timer-txt'); if(tx) tx.textContent = hhmmss(TL.timerSeconds);
+            if(TL.timerSeconds === 0) render();
+          } else if(TL.activeDetail === 'timer') render();
+        }
+      } else TL.timerRunning = false;
+    }
+  }, 1000);
+  setInterval(() => {
+    if(TL.isPlaying && !TL.muted && M.overlay === 'ledge'){
+      TL.progress = TL.progress >= 100 ? 0 : TL.progress + 1;
+      const a = document.getElementById('tl-media-fill'); if(a) a.style.width = TL.progress + '%';
+      const b = document.getElementById('tl-cf-fill'); if(b) b.style.width = TL.progress + '%';
+    }
+  }, 1000);
+}
