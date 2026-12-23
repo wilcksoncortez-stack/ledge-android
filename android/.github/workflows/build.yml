@@ -1,0 +1,59 @@
+name: Build Ledge APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Setup Gradle
+        uses: gradle/gradle-build-action@v3
+        with:
+          gradle-version: '8.7'
+      - name: Generate launcher icons
+        run: |
+          pip install Pillow -q
+          python3 -c "
+          import os
+          from PIL import Image
+          img = Image.open('Gemini_Generated_Image_4cd80b98125dfc4d.png').convert('RGBA')
+          sizes = {'mdpi':48,'hdpi':72,'xhdpi':96,'xxhdpi':144,'xxxhdpi':192}
+          for name,px in sizes.items():
+              d = 'android/app/src/main/res/mipmap-%s' % name
+              os.makedirs(d, exist_ok=True)
+              out = img.resize((px,px), Image.LANCZOS)
+              out.save('%s/ic_launcher.png' % d)
+          "
+      - name: Build release APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee /tmp/build.log; exit ${PIPESTATUS[0]}
+      - name: Upload build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ledge-build-log
+          path: /tmp/build.log
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ledge-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
+      - name: Create Release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/release/*.apk
+          name: Ledge ${{ github.ref_name }}
+          body: Ledge overlay app for Smart TV. Sideload the APK on your TV.

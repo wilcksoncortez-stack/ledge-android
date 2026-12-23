@@ -21,8 +21,8 @@ android {
         applicationId = "com.ledge.app"
         minSdk = 21
         targetSdk = 35
-        versionCode = 3
-        versionName = "1.8"
+        versionCode = 4
+        versionName = "1.12"
     }
 
     buildTypes {

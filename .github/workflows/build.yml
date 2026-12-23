@@ -22,11 +22,6 @@ jobs:
         uses: gradle/gradle-build-action@v3
         with:
           gradle-version: '8.7'
-      - name: Reassemble web assets
-        working-directory: android/app/src/main/assets
-        run: |
-          if ls app.js.part* >/dev/null 2>&1; then cat app.js.part* > app.js; fi
-          if ls ledge.js.part* >/dev/null 2>&1; then cat ledge.js.part* > ledge.js; fi
       - name: Generate launcher icons
         run: |
           pip install Pillow -q

@@ -12,32 +12,29 @@ import android.os.Build
 import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
+import kotlin.math.min
+import kotlin.math.roundToInt
 
-class LedgeOverlayService : Service() {
+/* Serviço que mantém o Ledge nativo por cima de outras apps.
+   A janela é do tamanho do Ledge quando recolhido (só a cápsula no topo)
+   e ocupa o ecrã todo quando aberto. */
+class LedgeOverlayService : Service(), LedgeView.Listener {
 
     private var windowManager: WindowManager? = null
-    private var webView: WebView? = null
+    private var ledgeView: LedgeView? = null
+    private var params: WindowManager.LayoutParams? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        active = true
         startForeground(NOTIF_ID, buildNotification())
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
 
-        webView = WebView(this).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
-            settings.allowFileAccess = true
-            webViewClient = WebViewClient()
-            addJavascriptInterface(LedgeBridge(this@LedgeOverlayService), "Android")
-            loadUrl("file:///android_asset/index.html?overlay=1")
-            isFocusable = true
-            isFocusableInTouchMode = true
-            setBackgroundColor(android.graphics.Color.TRANSPARENT)
-        }
+        val view = LedgeView(this)
+        view.listener = this
+        ledgeView = view
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -46,7 +43,7 @@ class LedgeOverlayService : Service() {
             WindowManager.LayoutParams.TYPE_PHONE
         }
 
-        val params = WindowManager.LayoutParams(
+        val p = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             type,
@@ -56,25 +53,70 @@ class LedgeOverlayService : Service() {
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         }
+        params = p
 
         try {
-            windowManager?.addView(webView, params)
+            windowManager?.addView(view, p)
+            view.requestFocus()
         } catch (e: Exception) {
-            e.printStackTrace()
+            active = false
+            stopSelf()
         }
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        return START_STICKY
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
+
+    override fun onCloseRequested() {
+        stopSelf()
+    }
+
+    override fun onOpenPs() {
+        try {
+            startActivity(Intent(this, PsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+        }
+    }
+
+    override fun onExpandedChanged(expanded: Boolean) {
+        updateWindow(expanded)
+    }
+
+    private fun updateWindow(expanded: Boolean) {
+        val view = ledgeView ?: return
+        val p = params ?: return
+        val wm = windowManager ?: return
+        val dm = resources.displayMetrics
+        val sc = min(dm.widthPixels / 1920f, dm.heightPixels / 1080f)
+        if (expanded) {
+            p.width = WindowManager.LayoutParams.MATCH_PARENT
+            p.height = WindowManager.LayoutParams.MATCH_PARENT
+            p.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
+        } else {
+            p.width = (380f * sc).roundToInt().coerceAtLeast(1)
+            p.height = (56f * sc).roundToInt().coerceAtLeast(1)
+            p.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        }
+        try {
+            wm.updateViewLayout(view, p)
+        } catch (_: Exception) {
+        }
+        if (expanded) view.requestFocus()
     }
 
     override fun onDestroy() {
-        super.onDestroy()
-        webView?.let { wv ->
-            try { windowManager?.removeView(wv) } catch (_: Exception) {}
-            wv.destroy()
+        active = false
+        ledgeView?.let { v ->
+            v.release()
+            try {
+                windowManager?.removeView(v)
+            } catch (_: Exception) {
+            }
         }
-        webView = null
+        ledgeView = null
+        super.onDestroy()
     }
 
     private fun buildNotification(): Notification {
@@ -108,5 +150,6 @@ class LedgeOverlayService : Service() {
 
     companion object {
         const val NOTIF_ID = 1001
+        @Volatile var active: Boolean = false
     }
 }
