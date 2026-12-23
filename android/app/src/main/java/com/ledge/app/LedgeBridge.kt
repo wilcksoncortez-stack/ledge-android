@@ -7,6 +7,16 @@ import android.webkit.JavascriptInterface
 class LedgeBridge(private val context: Context) {
 
     @JavascriptInterface
+    fun stopOverlay() {
+        try {
+            val intent = Intent(context, LedgeOverlayService::class.java)
+            context.stopService(intent)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    @JavascriptInterface
     fun openPs5() {
         val intent = Intent(context, PsActivity::class.java)
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

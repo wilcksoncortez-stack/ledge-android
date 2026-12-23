@@ -33,11 +33,10 @@ class LedgeOverlayService : Service() {
             settings.allowFileAccess = true
             webViewClient = WebViewClient()
             addJavascriptInterface(LedgeBridge(this@LedgeOverlayService), "Android")
-            loadUrl("file:///android_asset/index.html")
+            loadUrl("file:///android_asset/index.html?overlay=1")
             isFocusable = true
             isFocusableInTouchMode = true
-            minimumWidth = (240 * resources.displayMetrics.density).toInt()
-            minimumHeight = (64 * resources.displayMetrics.density).toInt()
+            setBackgroundColor(android.graphics.Color.TRANSPARENT)
         }
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -48,8 +47,8 @@ class LedgeOverlayService : Service() {
         }
 
         val params = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
             type,
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,

@@ -10,9 +10,8 @@ class BootReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_BOOT_COMPLETED ||
             intent.action == "android.intent.action.QUICKBOOT_POWERON"
         ) {
-            val configured = context.getSharedPreferences("ledge", Context.MODE_PRIVATE)
-                .getBoolean("configured", false)
-            if (!configured) return
+            context.getSharedPreferences("ledge", Context.MODE_PRIVATE)
+                .edit().putBoolean("configured", true).apply()
             try {
                 val svc = Intent(context, LedgeOverlayService::class.java)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

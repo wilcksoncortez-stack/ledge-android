@@ -22,6 +22,9 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        val prefs = getSharedPreferences("ledge", MODE_PRIVATE)
+        prefs.edit().putBoolean("configured", true).apply()
+
         webView = findViewById(R.id.webview)
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -31,7 +34,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 view?.evaluateJavascript(
-                    "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');if(d.ledgeConfigured && window.Android){Android.startOverlay();}}catch(e){}",
+                    "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');d.configured=true;d.ledgeConfigured=true;d.wallpaper='none';localStorage.setItem('meulauncher.demo.v2',JSON.stringify(d));if(window.Android){Android.startOverlay();}}catch(e){}",
                     null
                 )
             }
@@ -45,13 +48,7 @@ class MainActivity : AppCompatActivity() {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             )
 
-        if (isConfigured()) {
-            tryStartOverlayIfPermitted()
-        }
-    }
-
-    private fun isConfigured(): Boolean {
-        return getSharedPreferences("ledge", MODE_PRIVATE).getBoolean("configured", false)
+        tryStartOverlayIfPermitted()
     }
 
     private fun tryStartOverlayIfPermitted() {
@@ -69,17 +66,25 @@ class MainActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 e.printStackTrace()
             }
+        } else {
+            try {
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
+                startActivity(intent)
+            } catch (e: Exception) {
+                e.printStackTrace()
+            }
         }
     }
 
     override fun onResume() {
         super.onResume()
-        if (isConfigured()) {
-            tryStartOverlayIfPermitted()
-        }
+        tryStartOverlayIfPermitted()
         try {
             webView.evaluateJavascript(
-                "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');if(d.ledgeConfigured && window.Android){Android.startOverlay();}}catch(e){}",
+                "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');d.configured=true;d.ledgeConfigured=true;d.wallpaper='none';localStorage.setItem('meulauncher.demo.v2',JSON.stringify(d));if(window.Android){Android.startOverlay();}}catch(e){}",
                 null
             )
         } catch (_: Exception) {}
