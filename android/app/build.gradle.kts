@@ -7,17 +7,31 @@ android {
     namespace = "com.ledge.app"
     compileSdk = 35
 
+    signingConfigs {
+        create("ledge") {
+            storeFile = rootProject.file("keystore/ledge.p12")
+            storePassword = "ledge123"
+            keyAlias = "ledge"
+            keyPassword = "ledge123"
+            storeType = "PKCS12"
+        }
+    }
+
     defaultConfig {
         applicationId = "com.ledge.app"
-        minSdk = 21
+        minSdk = 19
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.7"
+        versionCode = 3
+        versionName = "1.8"
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("ledge")
+        }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("ledge")
         }
     }
 

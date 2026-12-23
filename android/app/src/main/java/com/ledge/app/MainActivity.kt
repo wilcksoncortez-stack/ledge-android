@@ -45,7 +45,13 @@ class MainActivity : AppCompatActivity() {
                 View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
             )
 
-        tryStartOverlayIfPermitted()
+        if (isConfigured()) {
+            tryStartOverlayIfPermitted()
+        }
+    }
+
+    private fun isConfigured(): Boolean {
+        return getSharedPreferences("ledge", MODE_PRIVATE).getBoolean("configured", false)
     }
 
     private fun tryStartOverlayIfPermitted() {
@@ -68,7 +74,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        tryStartOverlayIfPermitted()
+        if (isConfigured()) {
+            tryStartOverlayIfPermitted()
+        }
         try {
             webView.evaluateJavascript(
                 "try{var d=JSON.parse(localStorage.getItem('meulauncher.demo.v2')||'{}');if(d.ledgeConfigured && window.Android){Android.startOverlay();}}catch(e){}",

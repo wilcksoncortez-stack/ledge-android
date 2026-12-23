@@ -23,6 +23,8 @@ class LedgeBridge(private val context: Context) {
             return
         }
         if (context is MainActivity && MainActivity.overlayStarted) {
+            context.getSharedPreferences("ledge", android.content.Context.MODE_PRIVATE)
+                .edit().putBoolean("configured", true).apply()
             if (context is android.app.Activity) context.runOnUiThread { context.finish() }
             return
         }
@@ -37,6 +39,8 @@ class LedgeBridge(private val context: Context) {
         } catch (e: Exception) {
             e.printStackTrace()
         }
+        context.getSharedPreferences("ledge", android.content.Context.MODE_PRIVATE)
+            .edit().putBoolean("configured", true).apply()
         if (context is android.app.Activity) {
             context.runOnUiThread { context.finish() }
         }
