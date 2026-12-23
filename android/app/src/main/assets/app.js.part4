@@ -1,1 +1,236 @@
-PLACEHOLDER
+loses') + '</div></div></div>';
+  return { html, rows, ok, hold };
+}
+function buildOverlay(){
+  const t = ovTop(); if(!t) return { html:'', rows:[], ok:{}, hold:{} };
+  const n = t.name, d = t.data;
+  if(n === 'ledge') return ovLedge();
+  if(n === 'confirm') return ovConfirm(d);
+  if(n === 'options') return ovOptions(d);
+  if(n === 'info') return ovInfo(d);
+  if(n === 'app') return ovApp(d);
+  if(n === 'ring') return ovRing();
+  if(n === 'hidden') return ovHidden();
+  if(n === 'wall') return ovWall();
+  if(n === 'about') return ovAbout();
+  if(n === 'kb') return ovKb();
+  return { html:'', rows:[], ok:{}, hold:{} };
+}
+
+/* ---------- render, foco e teclado ---------- */
+function buildScreen(){
+  if(!S.ledgeConfigured && !M.saver) return buildLedgeOnboarding();
+  if(typeof TL !== 'undefined' && TL.psOpen){
+    return { html:'<div class="screen pshost"><iframe src="https://gamesimu.com/" title="PS5 Game Launcher" style="position:absolute;inset:0;width:100%;height:100%;border:0;background:#000" allow="fullscreen; autoplay; gamepad"></iframe></div>', rows:[], ok:{}, hold:{}, focus:'' };
+  }
+  if(M.screen === 'ledge') return { html:'<div class="screen ledgehost"></div>', rows:[], ok:{}, hold:{}, focus:'' };
+  return { html:'<div class="screen ledgehost"></div>', rows:[], ok:{}, hold:{}, focus:'' };
+}
+function buildSaver(){
+  const now = new Date();
+  const col = M.saverPos % 5, row = Math.floor(M.saverPos / 5);
+  return '<div class="saverbox" style="left:' + (7 + col * 18) + '%;top:' + (10 + row * 28) + '%"><div class="saverclock">' + hm(now) + '</div><div class="saverdate">' + esc(dateStr(now)) + '</div></div>';
+}
+function posOf(id){
+  const rows = M.model.rows;
+  for(let r = 0; r < rows.length; r++){ const c = rows[r].indexOf(id); if(c >= 0) return { r, c }; }
+  return null;
+}
+function setInputMode(kb){
+  if(F.kb === kb) return;
+  F.kb = kb;
+  const st = document.getElementById('stage');
+  if(st) st.classList.toggle('mouse', !kb);
+}
+function paint(){
+  document.querySelectorAll('.focused').forEach(e => e.classList.remove('focused'));
+  const el = q(F.focusId); if(el) el.classList.add('focused');
+  const st = document.getElementById('stage'); if(st) st.classList.toggle('mouse', !F.kb);
+  const dn = document.getElementById('dockname'); if(dn) dn.textContent = dockNameForFocus();
+}
+function fixFocus(){
+  const flat = M.model.rows.flat();
+  if(!flat.length){ F.focusId = ''; return; }
+  if(!flat.includes(F.focusId)){
+    let id = null; const rows = M.model.rows;
+    if(F.pos){
+      const r = Math.min(F.pos.r, rows.length - 1);
+      for(let i = r; i >= 0 && !id; i--){ const row = rows[i]; if(row.length) id = row[Math.min(F.pos.c, row.length - 1)]; }
+      for(let i = r + 1; i < rows.length && !id; i++){ if(rows[i].length) id = rows[i][0]; }
+    }
+    F.focusId = id || flat[0];
+  }
+  const p = posOf(F.focusId); if(p) F.pos = p;
+  paint();
+}
+function render(){
+  if(typeof TL !== 'undefined'){
+    TL.musicApp = S.musicApp;
+    TL.detectMusic = !!S.detectMusic;
+    const app = (typeof MUSIC_APPS !== 'undefined' ? MUSIC_APPS : []).find(x => x.id === S.musicApp);
+    const appName = app ? app.name : S.musicApp;
+    if(TL.detectMusic){
+      if(!TL.nowPlaying){
+        const t = TL.tracks ? TL.tracks[TL.trackIndex || 0] : null;
+        if(t) TL.nowPlaying = { title:t.title, artist:t.artist, grad:t.grad, art:t.art, playing:true, app:appName };
+      } else { TL.nowPlaying.app = appName; }
+    } else { TL.nowPlaying = null; }
+  }
+  ensureOrder();
+  const app = document.getElementById('app');
+  app.className = (S.blur ? '' : 'noblur') + (M.saver ? ' saver' : '') + (M.screen === 'home' ? ' on-home' : '');
+  applyWall();
+  let html, rows, ok, hold;
+  if(M.saver){
+    html = buildSaver(); rows = []; ok = {}; hold = {};
+  } else {
+    const base = buildScreen();
+    html = base.html; rows = base.rows; ok = base.ok; hold = base.hold;
+    if(M.overlay){
+      const ov = buildOverlay();
+      html = base.html + ov.html; rows = ov.rows; ok = ov.ok; hold = ov.hold;
+    }
+  }
+  if(M.toast) html += '<div class="toast">' + esc(M.toast) + '</div>';
+  app.innerHTML = html;
+  /* animações de entrada: só quando o ecrã, a sobreposição, o aviso ou a proteção de ecrã mudam */
+  {
+    const ovKey = (M.stack.length ? M.stack.map(st => st.name).join('>') : (M.overlay || ''));
+    const pv = M.anim || { screen:'', ov:'', toast:'', saver:false };
+    if(!M.overlay && (M.screen !== pv.screen || !!M.saver !== !!pv.saver)){
+      const sc = app.querySelector(M.saver ? '.saverbox' : '.screen'); if(sc) sc.classList.add('enter');
+    }
+    if(M.overlay && ovKey !== pv.ov){
+      const nm = M.overlay;
+      app.querySelectorAll(nm === 'ledge' ? '.scrim' : '.scrim, .dialog, .optpanel, .kbwrap, .full').forEach(el => el.classList.add('enter'));
+    }
+    if(M.toast && M.toast !== pv.toast){ const t = app.querySelector('.toast'); if(t) t.classList.add('enter'); }
+    M.anim = { screen:M.screen, ov:ovKey, toast:M.toast, saver:!!M.saver };
+  }
+  M.model = { rows, ok, hold };
+  if(M.saver){ F.focusId = ''; save(); return; }
+  fixFocus();
+  save();
+}
+function moveFocus(dr, dc){
+  if(M.moving){ if(dc) swapMove(M.moving.id, dc); render(); return; }
+  const rows = M.model.rows;
+  if(!rows.length) return;
+  let p = F.pos || posOf(F.focusId) || { r:0, c:0 };
+  if(dc){
+    const row = rows[p.r] || [];
+    const c = p.c + dc;
+    if(c < 0 || c >= row.length) return;
+    F.pos = { r:p.r, c }; F.focusId = row[c];
+  } else {
+    let r = p.r + dr;
+    while(r >= 0 && r < rows.length && !rows[r].length) r += dr;
+    if(r < 0 || r >= rows.length) return;
+    const row = rows[r];
+    const c = Math.min(p.c, row.length - 1);
+    F.pos = { r, c }; F.focusId = row[c];
+  }
+  paint();
+}
+function doOk(){ if(M.closing) return; const fn = M.model.ok[F.focusId]; if(fn) fn(); }
+function doHold(){ if(M.closing) return; const fn = M.model.hold[F.focusId]; if(fn) fn(); }
+function go(screen, focus){
+  if(!M.overlay && M.screen && F.focusId) S.lastFocus[M.screen] = F.focusId;
+  M.stack = []; M.overlay = null; M.kb = null; M.moving = null; M.screen = screen;
+  F.pos = null;
+  if(screen === 'home'){
+    let f = focus || S.lastFocus.home || initialHomeFocus();
+    if(S.simple !== f.startsWith('b-')) f = initialHomeFocus();
+    F.focusId = f;
+  }
+  else if(screen === 'apps'){ const v = visibleApps(); F.focusId = focus || S.lastFocus.apps || (v.length ? 't-' + v[0].id : 'apps-settings'); }
+  else if(screen === 'settings') F.focusId = focus || 'set-city';
+  else F.focusId = focus || '';
+  render();
+}
+function goHome(){
+  if(M.moving){ cancelMove(); }
+  M.stack = []; M.overlay = null; M.kb = null; M.moving = null; M.screen = 'home';
+  F.pos = null; F.focusId = initialHomeFocus();
+  render();
+}
+function doBack(){
+  if(M.moving){ cancelMove(); return; }
+  if(M.overlay){ closeOverlay(); return; }
+  if(!S.ledgeConfigured){
+    if(M.obStep > 1){ M.obStep--; F.focusId = M.obStep === 2 ? 'ob-next' : 'ob-city'; F.pos = null; render(); }
+    return;
+  }
+  if(!S.configured){
+    if(M.obStep > 1){ M.obStep--; F.focusId = M.obStep === 2 ? 'ob-next' : 'ob-city'; F.pos = null; render(); }
+    return;
+  }
+  if(M.ledgeStandalone){ return; }
+  if(M.screen !== 'home'){ go('home'); return; }
+}
+function startSaver(){ M.saver = true; M.saverPos = 0; M.saverAt = Date.now(); render(); }
+function closeSaver(){ M.saver = false; M.lastInput = Date.now(); render(); }
+
+let holdTimer = null, holdFired = false;
+function handleKey(k){
+  if(M.closing) return;
+  if(M.saver){ if(k !== 'Shift') closeSaver(); return; }
+  M.lastInput = Date.now();
+  if(k === 'h' || k === 'H'){ goHome(); return; }
+  if(k === 'm' || k === 'M'){ if(M.overlay !== 'kb') toggleLedge(); return; }
+  if(k === 'ArrowLeft'){ moveFocus(0, -1); return; }
+  if(k === 'ArrowRight'){ moveFocus(0, 1); return; }
+  if(k === 'ArrowUp'){ moveFocus(-1, 0); return; }
+  if(k === 'ArrowDown'){ moveFocus(1, 0); return; }
+  if(k === 'Escape' || k === 'Backspace'){ doBack(); return; }
+  if(k === ' '){ doOk(); return; }
+}
+window.addEventListener('keydown', e => {
+  const k = e.key;
+  if(e.ctrlKey || e.metaKey || e.altKey || k === 'F5' || k === 'F12' || k === 'Tab') return;
+  const used = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Enter','Escape','Backspace',' ','m','M','h','H'];
+  if(used.includes(k)) e.preventDefault();
+  if(M.saver){ if(k !== 'Shift') closeSaver(); return; }
+  if(M.closing) return;
+  M.lastInput = Date.now();
+  setInputMode(true);
+  if(k === 'Enter'){
+    if(e.repeat || holdTimer) return;
+    holdFired = false;
+    holdTimer = setTimeout(() => { holdTimer = null; holdFired = true; doHold(); }, 550);
+    return;
+  }
+  handleKey(k);
+});
+window.addEventListener('keyup', e => {
+  if(e.key !== 'Enter') return;
+  if(holdTimer){ clearTimeout(holdTimer); holdTimer = null; doOk(); }
+  else holdFired = false;
+});
+
+/* relógio, temporizador, alarme e proteção de ecrã */
+setInterval(() => {
+  let dirty = false;
+  const cm = hm(new Date());
+  if(cm !== M.clockMin){ M.clockMin = cm; dirty = true; }
+  if(S.timer.running){
+    const rem = Math.max(0, Math.round((S.timer.endsAt - Date.now()) / 1000));
+    if(rem <= 0){
+      S.timer = { running:false, endsAt:0, remain:0 };
+      if(!M.saver && !M.ring){ M.ring = { label:L('Temporizador','Timer') }; openOverlay('ring', 'ring-stop'); }
+    } else if(rem !== S.timer.remain){ S.timer.remain = rem; dirty = true; }
+  }
+  if(S.alarm.on && !M.saver && !M.ring){
+    const d = new Date();
+    if(d.getHours() === S.alarm.h && d.getMinutes() === S.alarm.m && d.getSeconds() < 3){
+      const key = d.getDate() + ':' + S.alarm.h + ':' + S.alarm.m;
+      if(M.alarmKey !== key){
+        M.alarmKey = key;
+        M.ring = { label:L('Alarme','Alarm') + ' ' + pad(S.alarm.h) + ':' + pad(S.alarm.m) };
+        openOverlay('ring', 'ring-stop');
+      }
+    }
+  }
+  if(M.saver){
+    if(Date.now() - M.saverAt > 60000){ M.saverPos = (M.saverPos + 1) % 15; M.saverAt = Date.now(); dirty = true; }
+  } else if(!M.ring && Date.now() - M.lastInput > 300000){
