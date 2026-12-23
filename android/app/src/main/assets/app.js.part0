@@ -1,1 +1,168 @@
-PLACEHOLDER
+'use strict';
+/* MeuLauncher — demonstração web (Fase 2).
+   Aplicações e notificações são de exemplo. No Android, as aplicações vêm do
+   PackageManager e as notificações do serviço de acesso a notificações. */
+
+const APPS = [
+  { id:'netflix', name:'Netflix', cat:['Vídeo','Video'] },
+  { id:'youtube', name:'YouTube', cat:['Vídeo','Video'] },
+  { id:'prime', name:'Prime Video', cat:['Vídeo','Video'] },
+  { id:'disney', name:'Disney+', cat:['Vídeo','Video'] },
+  { id:'spotify', name:'Spotify', cat:['Música','Music'] },
+  { id:'plex', name:'Plex', cat:['Multimédia','Media'] },
+  { id:'kodi', name:'Kodi', cat:['Multimédia','Media'] },
+  { id:'vlc', name:'VLC', cat:['Vídeo','Video'] },
+  { id:'steam', name:'Steam Link', cat:['Jogos','Games'] },
+  { id:'tunein', name:'TuneIn', cat:['Rádio','Radio'] },
+  { id:'puffin', name:'Puffin TV', cat:['Navegador','Browser'] },
+  { id:'arquivos', name:'Arquivos', cat:['Ficheiros','Files'] }
+];
+const ALPHA = ['arquivos','disney','kodi','netflix','plex','prime','puffin','spotify','steam','tunein','vlc','youtube'];
+const WALLS = [
+  { id:'curtain', pt:'Cortina de luz', en:'Light curtain', z:1, px:50, py:50, thin:true }
+];
+const LS = 'meulauncher.demo.v2';
+const WMO = { 0:['Céu limpo','Clear sky'], 1:['Quase limpo','Mainly clear'], 2:['Parcialmente nublado','Partly cloudy'], 3:['Nublado','Overcast'], 45:['Nevoeiro','Fog'], 48:['Nevoeiro','Fog'], 51:['Chuvisco','Drizzle'], 53:['Chuvisco','Drizzle'], 55:['Chuvisco','Drizzle'], 61:['Chuva','Rain'], 63:['Chuva','Rain'], 65:['Chuva','Rain'], 71:['Neve','Snow'], 73:['Neve','Snow'], 75:['Neve','Snow'], 80:['Aguaceiros','Showers'], 81:['Aguaceiros','Showers'], 82:['Aguaceiros','Showers'], 95:['Trovoada','Thunderstorm'], 96:['Trovoada','Thunderstorm'], 99:['Trovoada','Thunderstorm'] };
+
+function defaults(){
+  const n = Date.now();
+  return {
+    configured:false, lang:'pt', simple:false, blur:true, wallpaper:'curtain', volume:10, lastVol:10,
+    musicApp:'spotify', detectMusic:true, overlayTop:true, ledgeConfigured:false,
+    city:'', lat:null, lon:null, weather:null, weatherAt:0, weatherStatus:'nocity',
+    favorites:['youtube','netflix','spotify'], hidden:[], order:ALPHA.slice(),
+    lastApps:[{id:'netflix',at:n-7200000},{id:'youtube',at:n-3900000},{id:'spotify',at:n-86400000}],
+    notes:[{id:'n1',text:'Comprar pão e leite',at:n-7200000}],
+    notifs:[{id:'d1',app:'YouTube',title:'Novo vídeo de uma subscrição',at:n-300000},{id:'d2',app:'Play Store',title:'3 atualizações disponíveis',at:n-3600000}],
+    alarm:{on:false,h:7,m:30}, timer:{running:false,endsAt:0,remain:0},
+    lastFocus:{}
+  };
+}
+function load(){ try{ const r = JSON.parse(localStorage.getItem(LS)||'null'); if(!r || typeof r!=='object') return defaults(); return Object.assign(defaults(), r); }catch(e){ return defaults(); } }
+let S = load();
+if(!WALLS.some(w => w.id === S.wallpaper)) S.wallpaper = WALLS[0].id;
+function save(){ try{ localStorage.setItem(LS, JSON.stringify(S)); }catch(e){} }
+function ensureOrder(){ for(const id of ALPHA) if(!S.order.includes(id)) S.order.push(id); S.order = S.order.filter(id => ALPHA.includes(id)); }
+
+const M = { screen:'ledge', overlay:'ledge', stack:[], model:{rows:[],ok:{},hold:{}}, kb:null, moving:null, ring:null, saver:false, saverPos:0, saverAt:0, toast:'', toastT:null, obStep:1, lastInput:Date.now(), alarmKey:'', calMonth:null, ledgeEnter:true, clockMin:'', closing:false, anim:null, ledgeStandalone:true, ledgeVisible:true };
+const F = { focusId:'', pos:null, kb:true };
+
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const L = (pt,en) => S.lang === 'pt' ? pt : en;
+const appById = id => APPS.find(a => a.id === id);
+const wallById = id => WALLS.find(w => w.id === id);
+const wallName = w => S.lang === 'pt' ? w.pt : w.en;
+const initials = n => { const w = String(n).replace(/[^0-9A-Za-zÀ-ÿ ]/g,' ').split(/\s+/).filter(Boolean); return (w.slice(0,2).map(x => x[0]).join('') || '?').toUpperCase(); };
+const pad = n => String(n).padStart(2,'0');
+const hm = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const hhmmss = s => pad(Math.floor(s/60)) + ':' + pad(s%60);
+const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const q = id => id ? document.querySelector('[data-fid="' + String(id).replace(/["\\]/g,'\\$&') + '"]') : null;
+const ovTop = () => M.stack[M.stack.length - 1] || (M.overlay ? { name:M.overlay, data:null } : null);
+const noBlur = () => S.blur ? '' : ' noblur';
+
+function ago(ts){
+  const m = Math.floor((Date.now() - ts)/60000);
+  if(m < 1) return L('agora mesmo','just now');
+  if(m < 60) return L('há ' + m + ' min', m + ' min ago');
+  const h = Math.floor(m/60);
+  if(h < 24) return L('há ' + h + ' h', h + ' h ago');
+  return L('há ' + Math.floor(h/24) + ' d', Math.floor(h/24) + ' d ago');
+}
+function dateStr(d){
+  const s = d.toLocaleDateString(S.lang === 'pt' ? 'pt-PT' : 'en-GB', { weekday:'long', day:'numeric', month:'long' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function wlabel(c){ const e = WMO[c] || ['Tempo','Weather']; return S.lang === 'pt' ? e[0] : e[1]; }
+function monthTitle(y,m){
+  const s = new Date(y,m,1).toLocaleDateString(S.lang === 'pt' ? 'pt-PT' : 'en-GB', { month:'long', year:'numeric' });
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+function minical(y,m){
+  const wd = S.lang === 'pt' ? ['D','S','T','Q','Q','S','S'] : ['S','M','T','W','T','F','S'];
+  const start = new Date(y,m,1).getDay(), days = new Date(y,m+1,0).getDate();
+  const t = new Date(), today = t.getFullYear() === y && t.getMonth() === m ? t.getDate() : 0;
+  let h = '<div class="minical">' + wd.map(w => '<div class="wd">' + w + '</div>').join('');
+  for(let i = 0; i < start; i++) h += '<div></div>';
+  for(let d = 1; d <= days; d++) h += '<div class="td' + (d === today ? ' today' : '') + '">' + d + '</div>';
+  return h + '</div>';
+}
+function openMusicApp(){
+  const app = (typeof MUSIC_APPS !== 'undefined' ? MUSIC_APPS : []).find(x => x.id === S.musicApp);
+  const name = app ? app.name : S.musicApp;
+  toast(L('A abrir ' + name + '…','Opening ' + name + '…'));
+}
+function toast(msg){
+  M.toast = msg; render();
+  clearTimeout(M.toastT);
+  M.toastT = setTimeout(() => { M.toast = ''; render(); }, 2600);
+}
+
+/* ---------- dados e ações ---------- */
+function visibleApps(){ return S.order.filter(id => !S.hidden.includes(id)).map(appById).filter(Boolean); }
+function homeCont(){ return S.lastApps.filter(x => appById(x.id) && !S.hidden.includes(x.id)).slice(0,6); }
+function homeFavs(){ return S.favorites.filter(id => appById(id) && !S.hidden.includes(id)).slice(0,9); }
+function simpleApps(){ let l = homeFavs(); if(!l.length) l = visibleApps().map(a => a.id).slice(0,6); return l.slice(0,6); }
+function initialHomeFocus(){
+  if(S.simple) return 'b-' + (simpleApps()[0] || 'all');
+  const c = homeCont(); if(c.length) return 'c-' + c[0].id;
+  const f = homeFavs(); if(f.length) return 'd-' + f[0];
+  return 'd-all';
+}
+function toggleFav(id){
+  const i = S.favorites.indexOf(id);
+  if(i >= 0){ S.favorites.splice(i,1); return; }
+  if(S.favorites.length >= 9){ toast(L('Limite de 9 favoritas. Remove uma primeiro.','Limit of 9 favorites. Remove one first.')); return; }
+  S.favorites.push(id);
+}
+function searchResults(text){ const t = norm(text).trim(); if(!t) return []; return visibleApps().filter(a => norm(a.name).includes(t)); }
+
+async function searchCity(text){
+  const v = String(text).trim();
+  if(!v) return { err: L('Escreve o nome de uma cidade.','Type a city name.') };
+  try{
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?name=' + encodeURIComponent(v) + '&count=5&language=' + S.lang + '&format=json');
+    if(!r.ok) throw new Error('http');
+    const j = await r.json();
+    return { list: (j.results || []).map(x => ({ name:x.name, lat:x.latitude, lon:x.longitude, meta:[x.admin1, x.country].filter(Boolean).join(', ') })) };
+  }catch(e){ return { err: L('Sem ligação à Internet. Tenta outra vez.','No internet connection. Try again.') }; }
+}
+async function fetchWeather(){
+  if(S.lat == null || S.lon == null){ S.weatherStatus = 'nocity'; render(); return; }
+  S.weatherStatus = 'loading'; render();
+  try{
+    const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + S.lat + '&longitude=' + S.lon + '&current=temperature_2m,weather_code&hourly=temperature_2m&timezone=auto&forecast_days=2');
+    if(!r.ok) throw new Error('http');
+    const j = await r.json();
+    const key = String(j.current.time).slice(0,13) + ':00';
+    let i = j.hourly.time.indexOf(key);
+    if(i < 0) i = j.hourly.time.findIndex(t => t >= key);
+    if(i < 0) i = 0;
+    const hours = [];
+    for(let k = 1; k <= 4; k++){ if(j.hourly.time[i+k]) hours.push({ h:String(j.hourly.time[i+k]).slice(11,13) + 'h', t:Math.round(j.hourly.temperature_2m[i+k]) }); }
+    S.weather = { temp:Math.round(j.current.temperature_2m), code:j.current.weather_code, hours };
+    S.weatherAt = Date.now(); S.weatherStatus = 'ok';
+  }catch(e){ S.weatherStatus = 'error'; }
+  render();
+}
+function homeWxLine(){
+  if(S.weatherStatus === 'nocity') return '';
+  if(S.weatherStatus === 'loading') return L('A atualizar o tempo…','Updating weather…');
+  if(S.weatherStatus === 'error' || !S.weather) return L('Sem ligação à Internet','No internet connection');
+  return wlabel(S.weather.code) + ' · ' + S.weather.temp + ' °C';
+}
+function startTimer(secs){ S.timer = { running:true, remain:secs, endsAt:Date.now() + secs*1000, total:secs }; }
+
+/* ---------- pilha de sobreposições e foco ---------- */
+function openOverlay(name, focusId, data){
+  cancelClosing();
+  const backPos = posOf(F.focusId) || F.pos;
+  M.stack.push({ name, backFocus:F.focusId, backPos, data:data || null });
+  M.overlay = name; F.focusId = focusId; F.pos = null;
+  render();
+}
+let closeT = null;
+function cancelClosing(){
+  if(!M.closing) return;
+  clearTimeout(closeT); closeT = null; M.closing = false;
+  document.query
